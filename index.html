@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who Holds the Story?</title>
+<meta name="claude:search" content="A short choice-based browser game about how video games represent refugees. The player plays three versions of the same journey: a rescuer who saves nameless people, a refugee who tells his own story with humor, and a long wait in a camp. Designer's notes after each chapter link the gameplay to research. Retro pixel-style game housing in warm desert and slate colours, like an indie serious game or interactive essay.">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Work+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a small indie "serious game", warm and honest, never preachy
+   IDEA: a handheld console whose cartridge changes colour with each chapter
+   PICTURE: the game screen itself: an SVG scene for every chapter
+   COLOUR and TYPE: charcoal housing, a chapter colour (slate, terracotta, sand), sun yellow accent; Press Start 2P titles, Work Sans text
+   LAYOUT: one centred console; screen on top, story text, then large choice buttons */
+:root{color-scheme:dark;--house:#1d1a17;--panel:#2a2622;--ink:#f4ede2;--dim:#c9bfae;--sun:#f2c14e;--ch:#5b7083}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 50% 0,#2c2722,#13110f 70%);color:var(--ink);font:17px/1.6 "Work Sans",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+h1,h2,.px{font-family:"Press Start 2P",monospace;font-weight:400;line-height:1.35}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:860px;margin:0 auto;padding:clamp(14px,3vw,36px) 14px 48px}
+.console{background:var(--house);border-radius:28px;padding:clamp(14px,3vw,28px);box-shadow:0 24px 60px #0009,inset 0 2px 0 #ffffff14,inset 0 -6px 0 #0006;border:2px solid #3a342e}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.brand{font-size:11px;color:var(--sun)}
+.dots{display:flex;gap:8px}.dots i{width:12px;height:12px;border-radius:3px;background:#4a433b;display:block}.dots i.on{background:var(--sun)}
+.screen{border-radius:14px;overflow:hidden;border:6px solid #0e0c0b;background:var(--ch);transition:background .6s;aspect-ratio:16/8;position:relative}
+.screen svg{display:block;width:100%;height:100%}
+.hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;font-size:10px;font-family:"Press Start 2P",monospace;color:#fff;text-shadow:2px 2px 0 #0008;pointer-events:none}
+.story{background:var(--panel);border-radius:14px;margin-top:16px;padding:clamp(16px,3vw,26px);border-left:6px solid var(--ch);transition:border-color .6s}
+.story h2{font-size:clamp(15px,2.6vw,20px);color:var(--sun);margin:0 0 12px}
+.story p{margin:0 0 12px;max-width:68ch}
+.say{background:#00000033;border-radius:10px;padding:10px 14px;font-style:italic;color:#fff}
+.choices{display:grid;gap:10px;margin-top:14px}
+button{font:600 16px "Work Sans",sans-serif;color:#1d1a17;background:var(--sun);border:0;border-radius:10px;padding:13px 16px;min-height:48px;text-align:left;cursor:pointer;box-shadow:0 4px 0 #a07a1d}
+button:hover{filter:brightness(1.08)}button:active{transform:translateY(2px);box-shadow:0 2px 0 #a07a1d}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.ghost{background:#3b352f;color:var(--ink);box-shadow:0 4px 0 #0007}
+.note{margin-top:16px;background:#f4ede2;color:#221d18;border-radius:12px;padding:18px 20px;position:relative}
+.note .px{font-size:10px;color:#8a3b23;margin-bottom:10px}
+.note p{margin:0 0 10px}.note p:last-child{margin:0}
+.small{font-size:13px;color:var(--dim)}
+.note .small{color:#5a5046}
+ul.src{padding-left:18px;margin:6px 0 0}ul.src li{font-size:13px;margin-bottom:6px;color:#5a5046}
+h1{font-size:clamp(20px,4.4vw,34px);color:var(--sun);margin:0 0 14px}
+.fade{animation:f .45s ease}@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+@media(max-width:600px){.screen{aspect-ratio:4/3}.hud{font-size:8px}}
+</style>
+<div class="wrap">
+ <div class="console">
+  <div class="top"><span class="brand">WHO HOLDS THE STORY?</span><div class="dots" id="dots"><i></i><i></i><i></i><i></i></div></div>
+  <div class="screen" id="screen"><div id="scene"></div><div class="hud" id="hud"></div></div>
+  <div class="story" id="story"></div>
+ </div>
+ <p class="small" style="text-align:center;margin-top:16px">A remix of my inquiry essay “Escape, Wait, Rescue: How Video Games Represent Refugees” · Bior Kuir · WR 121Z. Deng is a fictional character.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COL=['#3f4b57','#5b7083','#b5573a','#c99a52','#3f4b57'];
+let st={ch:0,saved:0,sup:3,step:0,day:1,clicks:0};
+
+// ---------- scenes (simple shapes, reused figures) ----------
+const person=(x,y,c,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="46" rx="11" ry="3" fill="#0004"/><rect x="-8" y="14" width="16" height="30" rx="4" fill="${c}"/><circle cx="0" cy="6" r="8" fill="${c}"/></g>`;
+const sky=(a,b)=>`<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="800" height="400" fill="url(#g)"/>`;
+const scenes={
+ title:()=>`<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">${sky('#2b3440','#c99a52')}<circle cx="620" cy="120" r="54" fill="#f2c14e"/><path d="M0 300 Q200 250 400 290 T800 280 V400 H0Z" fill="#7a5536"/><path d="M0 330 Q250 300 520 330 T800 320 V400 H0Z" fill="#5a3d27"/>${person(330,270,'#f4ede2',1.3)}${person(370,282,'#e8b07a',1)}<path d="M300 250 l-40 -60 l18 0 l-6 -30" stroke="#f2c14e" stroke-width="4" fill="none" stroke-dasharray="6 8"/></svg>`,
+ rescue:(n)=>{let p='';for(let i=0;i<12;i++)p+=person(150+i*42,i%2?268:280,i<n?'#9fd3a8':'#8b949c',.9);return `<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">${sky('#1e2731','#5b7083')}<rect x="0" y="320" width="800" height="80" fill="#2a3036"/><rect x="60" y="150" width="20" height="180" fill="#c7ced4"/><rect x="720" y="150" width="20" height="180" fill="#c7ced4"/><path d="M80 170 H720" stroke="#c7ced4" stroke-width="5"/><path d="M80 170 H720" stroke="#8b949c" stroke-width="2" stroke-dasharray="4 10" transform="translate(0 16)"/>${p}<rect x="600" y="60" width="150" height="70" rx="6" fill="#0e141a" stroke="#9fd3a8"/><text x="675" y="102" fill="#9fd3a8" font-family="Press Start 2P" font-size="12" text-anchor="middle">YOU</text></svg>`},
+ story:(k)=>`<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">${sky('#3b1f2b','#e07a4f')}<circle cx="160" cy="110" r="40" fill="#f2c14e" opacity=".9"/><path d="M0 290 Q300 230 800 300 V400 H0Z" fill="#6b3324"/>${k==='river'?'<path d="M0 340 Q200 320 400 345 T800 335 V400 H0Z" fill="#3f6f8f"/>':'<path d="M330 400 L420 290 L450 290 L470 400Z" fill="#8a4a33"/>'}${person(430,236,'#2b1a14',1.4)}<g transform="translate(470 120)"><rect width="250" height="74" rx="12" fill="#fff"/><path d="M30 74 l-10 22 l30 -22Z" fill="#fff"/><text x="18" y="32" font-family="Work Sans" font-size="18" fill="#2b1a14">Deng: my story,</text><text x="18" y="56" font-family="Work Sans" font-size="18" fill="#2b1a14">my rules.</text></g></svg>`,
+ wait:(d)=>{let t='';for(let r=0;r<3;r++)for(let i=0;i<9;i++){const x=40+i*88+(r%2)*40,y=210+r*58;t+=`<g transform="translate(${x} ${y})"><path d="M0 40 L32 0 L64 40Z" fill="${r==1?'#e9dfcc':'#d8ccb4'}"/><path d="M32 0 L64 40 H40Z" fill="#b9a98b"/><rect x="26" y="24" width="12" height="16" fill="#6e5f48"/></g>`}return `<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">${sky('#e7c98f','#c99a52')}<circle cx="680" cy="90" r="46" fill="#fff3c4"/><rect y="190" width="800" height="210" fill="#b98b52"/>${t}<g transform="translate(60 60)"><rect width="230" height="96" rx="6" fill="#f4ede2" stroke="#6e5f48" stroke-width="3"/><text x="16" y="34" font-family="Press Start 2P" font-size="11" fill="#6e5f48">RESETTLEMENT</text><text x="16" y="66" font-family="Press Start 2P" font-size="11" fill="#8a3b23">${d>1?'NO NEW NAMES':'LIST: SOON'}</text></g></svg>`},
+ end:()=>`<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">${sky('#1d1a17','#3f4b57')}${[0,1,2].map(i=>`<rect x="${120+i*200}" y="120" width="160" height="170" rx="14" fill="${['#5b7083','#b5573a','#c99a52'][i]}"/><text x="${200+i*200}" y="215" font-family="Press Start 2P" font-size="14" fill="#fff" text-anchor="middle">${['RESCUE','STORY','WAIT'][i]}</text>`).join('')}<text x="400" y="80" font-family="Press Start 2P" font-size="16" fill="#f2c14e" text-anchor="middle">WHICH ONE IS TRUE?</text></svg>`
+};
+
+// ---------- rendering helpers ----------
+function show({col,scene,hud='',html,dot}){
+ document.documentElement.style.setProperty('--ch',col);
+ $('scene').innerHTML=scene;$('hud').innerHTML=hud;
+ const s=$('story');s.innerHTML=html;s.classList.remove('fade');void s.offsetWidth;s.classList.add('fade');
+ [...$('dots').children].forEach((d,i)=>d.classList.toggle('on',i<dot));
+ const b=s.querySelector('button');if(b&&st.ch>0)b.focus({preventScroll:true});
+}
+const btns=a=>`<div class="choices">${a.map(([t,f,g])=>`<button class="${g?'ghost':''}" data-f="${f}">${t}</button>`).join('')}</div>`;
+const note=(h,ps)=>`<div class="note"><div class="px">DESIGNER’S NOTE · ${h}</div>${ps.map(p=>`<p>${p}</p>`).join('')}</div>`;
+
+// ---------- screens ----------
+const S={
+title(){st={ch:0,saved:0,sup:3,step:0,day:1,clicks:0};show({col:COL[0],dot:0,scene:scenes.title(),html:`<h1>Who Holds the Story?</h1><p>Video games about refugees are becoming more common. Some help players understand displacement. Others risk turning it into a puzzle to win.</p><p>In this five-minute game, you will play <b>the same journey three ways</b>. After each version, a short designer’s note explains what message that version sends. At the end, you decide which one felt honest.</p>${btns([['Start the journey ▶','c1']])}`})},
+c1(){st.ch=1;show({col:COL[1],dot:1,scene:scenes.rescue(0),hud:`<span>CH 1 · THE RESCUER</span><span>SAVED: 0</span>`,html:`<h2>Chapter 1: The Rescuer</h2><p>You command a border post. Twelve people wait at the gate. They are all the same grey shape. None of them have names. The game shows you a score.</p><p><b>What do you do?</b></p>${btns([['Open the gate (+12 saved)','r12'],['Give supplies to a few (+4 saved)','r4'],['Turn them away (0 saved)','r0',1]])}`})},
+r(n){st.saved=n;const msg=n==12?'The gate opens. A trumpet sound plays. “HERO!” flashes on the screen.':n==4?'You hand out three boxes. Four figures turn green. The rest stay grey.':'The figures fade out. The game moves on. Nothing asks you why.';
+ show({col:COL[1],dot:1,scene:scenes.rescue(n),hud:`<span>CH 1 · THE RESCUER</span><span>SAVED: ${n}</span>`,html:`<h2>Chapter 1: The Rescuer</h2><p>${msg}</p><p class="say">Notice what did not happen: no one at the gate spoke. You never learned where they came from or what they wanted. The only thing that mattered was your choice.</p>${note('WHAT THIS VERSION SAYS',[
+ '<b>Refugees are objects to be saved, and the player is the hero.</b>',
+ 'Game scholar Laurence Herfs warns that even games meant to build empathy can treat refugees as “ludic objects in need of saving.” In <i>Horizon Zero Dawn</i> and <i>Horizon Forbidden West</i>, refugee camps show up mainly as optional side quests. In <i>Baldur’s Gate 3</i>, key moments depend on whether the player saves or harms a group of passive refugees.',
+ 'Even <i>Bury Me, My Love</i>, a thoughtful game, casts you as Majd, the husband who stays safe in Syria and guides his wife Nour by text. Her fate depends on your advice.'])}${btns([['Next: hear it from someone who lived it ▶','c2']])}`})},
+c2(){st.ch=2;st.step=0;S.d()},
+d(){const steps=[
+ {q:'Hi. I’m Deng. This is my story, so I’m driving. You’re just helping. It’s night. Road or river?',k:'road',o:[['Take the road','road'],['Cross the river','river']]},
+ {q:'We can carry one bag. What goes in it?',k:'road',o:[['My school certificate','cert'],['A photo of my mother','photo'],['Extra shoes','shoes']]},
+ {q:'A border officer looks at us and asks, “Why are you here?”',k:'road',o:[['Tell the truth','truth'],['Say nothing','quiet']]}];
+ const s=steps[st.step];
+ show({col:COL[2],dot:2,scene:scenes.story(s.k),hud:`<span>CH 2 · THE STORYTELLER</span><span>STEP ${st.step+1}/3</span>`,html:`<h2>Chapter 2: The Storyteller</h2><p class="say">${s.q}</p>${btns(s.o.map(([t,v])=>[t,'a:'+v]))}`})},
+a(v){const r={road:'The road. Bold choice. Checkpoints love bold people. Okay, I’ll walk fast.',river:'The river? I can’t swim. Thanks for asking first. …Okay, we’re wet, scared, and alive. Next time, ask me.',cert:'Smart. My teacher said paper can open doors. He did not say which doors.',photo:'Good. My mother told me not to cry at the border. I didn’t. The photo did the crying.',shoes:'Practical. My feet thank you. My mother will not.',truth:'The truth takes a long time to say. He listens for three minutes. We get a number. Numbers are important here.',quiet:'Silence. He stamps something anyway. I still don’t know what it says.'}[v];
+ st.step++;const last=st.step>=3;
+ show({col:COL[2],dot:2,scene:scenes.story(v==='river'?'river':'road'),hud:`<span>CH 2 · THE STORYTELLER</span><span>STEP ${st.step}/3</span>`,html:`<h2>Chapter 2: The Storyteller</h2><p class="say">${r}</p>${last?note('WHAT THIS VERSION SAYS',[
+ '<b>Refugees are people with voices, opinions, and a sense of humor.</b>',
+ 'This chapter borrows from <i>Path Out</i>, made by Syrian artist Abdullah Karam with the studio Causa Creations about his own escape in 2014. The real Karam appears in video clips during play, and when you fail he teases, “You just killed me, man.” His humor makes him a person, not a symbol of suffering.',
+ '<i>Salaam</i> was made by Lual Mayen, who grew up in a refugee camp in northern Uganda after his family fled South Sudan. Players run from violence while gathering food and medicine.',
+ 'Here, Deng drives the story. You only help. When refugees design the game, they decide what the player sees.'])+btns([['Next: the part most games skip ▶','c3']]):btns([['Continue ▶','d']])}`})},
+c3(){st.ch=3;st.day=1;st.clicks=0;S.w('You made it to the camp. You are safe now. Your case number is on a card in your pocket. Choose how to spend today.')},
+w(msg){const end=st.clicks>=6;
+ show({col:COL[3],dot:3,scene:scenes.wait(st.day),hud:`<span>CH 3 · THE WAIT</span><span>DAY ${st.day.toLocaleString()}</span>`,html:`<h2>Chapter 3: The Wait</h2><p>${msg}</p><p class="small">Case status: <b>Pending</b></p>${end?`<p class="say">Four years have passed. Your case is still pending. The chapter ends here, not because something happened, but because nothing did.</p>${note('WHAT THIS VERSION SAYS',[
+ '<b>For many refugees, the hardest part is not running. It is waiting.</b>',
+ 'I taught high school in Kakuma, Kenya, one of the largest refugee camps in the world, for three years, and I interpreted in resettlement interviews. Most of what I saw was not escape. It was ration lines, crowded classrooms, and lists that did not have people’s names on them yet.',
+ 'Researcher Gemma Sou argues that the best serious games show the political and economic systems behind displacement, which can “move away from grand emotional discourses of pity and compassion.” UNHCR’s <i>Against All Odds</i> does this with asylum paperwork and job searches. But very few games make waiting playable, maybe because it is hard to make boredom fun.'])}${btns([['See the results ▶','end']])}`:btns([['Collect rations','x:r'],['Go to school','x:s'],['Check the resettlement board','x:b']])}`})},
+x(k){const jumps=[2,14,61,180,365,838];st.day+=jumps[st.clicks]||300;st.clicks++;
+ const m={r:['Maize, beans, and oil. The same as last month.','The line takes four hours. The sun does not move any faster.','Rations were cut this month. Everyone pretends not to notice.'],s:['One hundred twenty students, one teacher. Today’s lesson: the past tense.','You finish another grade. The certificate goes back into the bag.','Your teacher asks what you want to be. You say, “Resettled.” Everyone laughs, then stops.'],b:['Your name is not on the list. Come back next month.','New names are posted. Not yours. Your neighbor leaves for Canada.','The board is the same. You stop reading it out loud.']}[k];
+ S.w(m[st.clicks%3]+' Time passes.')},
+end(){st.ch=4;show({col:COL[4],dot:4,scene:scenes.end(),hud:'',html:`<h2>Which version felt most honest?</h2>${btns([['The Rescuer','v:1'],['The Storyteller','v:2'],['The Wait','v:3']])}<div id="verdict"></div>`})},
+v(n){$('verdict').innerHTML=`<p class="say" style="margin-top:14px">${['','The Rescuer felt good to play, and that is the problem. It made you important and made the refugees silent.','The Storyteller let a refugee speak, with jokes and choices of his own. It is closest to games like <i>Path Out</i> and <i>Salaam</i>.','The Wait was the least fun and maybe the most true. It shows what escape games leave out.'][n]}</p>${note('WHAT THE RESEARCH SAYS',[
+ 'These choices matter because games change how players feel. Psychologists Liam Cross, Gray Atherton, and Chris Stiff found that 30 minutes of <i>Path Out</i> reduced players’ prejudice and raised their empathy toward Syrian refugees. Olena Shliakhovchuk found that refugee games can build empathy “without trivialising problems.”',
+ '<b>So the real question is not whether a refugee game works. It is who holds the story.</b> Who should design these games? Can waiting be playable? Would refugee players recognize themselves on the screen?'])}<div class="note"><div class="px">SOURCES</div><ul class="src"><li>Cross, Liam, et al. “A Path Out.” <i>Behavioral Sciences</i>, 2025.</li><li>Herfs, Laurence. “Let’s Play the ‘Refugee Crisis.’” DiGRA, 2026.</li><li>Shliakhovchuk, Olena. “Video Games as Awareness Raisers.” <i>Int. J. of Computer Games Technology</i>, 2024.</li><li>Sou, Gemma. “Trivial Pursuits?” <i>Third World Quarterly</i>, 2018.</li><li>“A Game Lets You Navigate an Artist’s Flight from Syria.” <i>Hyperallergic</i>, 2017.</li><li>“A Kid in a Refugee Camp Thought Video Games Fell from Heaven.” <i>NPR</i>, 2019.</li><li>Games: <i>Path Out</i>, <i>Salaam</i>, <i>Bury Me, My Love</i>, <i>Against All Odds</i>.</li></ul></div>${btns([['Play again ↺','title',1]])}`;
+ $('verdict').querySelector('button').focus({preventScroll:true})}
+};
+$('story').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const [f,a]=b.dataset.f.split(':');
+ if(f[0]==='r'&&/^r\d+$/.test(f))return S.r(+f.slice(1));
+ if(f==='a')return S.a(a);if(f==='x')return S.x(a);if(f==='v')return S.v(+a);S[f]()});
+S.title();
+}
+</script>
+</body>
+</html>
